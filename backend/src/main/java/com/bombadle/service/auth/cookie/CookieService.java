@@ -38,6 +38,18 @@ public class CookieService {
         response.addHeader(HttpHeaders.SET_COOKIE, deletionCookie.toString());
     }
 
+    // Cookies set by the frontend via document.cookie are host-only, so the deletion must not carry the Domain attribute.
+    public void deleteHostOnlyCookieFromResponse(HttpServletResponse response, String cookieName) {
+        ResponseCookie deletionCookie = ResponseCookie.from(cookieName, "")
+                .secure(cookieConfig.secure())
+                .path("/")
+                .maxAge(0)
+                .sameSite(cookieConfig.sameSite())
+                .build();
+
+        response.addHeader(HttpHeaders.SET_COOKIE, deletionCookie.toString());
+    }
+
     public ResponseCookie createDeletionCookie(String name) {
         return createCookie(name, "", 0);
     }

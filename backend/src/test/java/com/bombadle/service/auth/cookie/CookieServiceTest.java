@@ -96,6 +96,24 @@ class CookieServiceTest {
             assertThat(headerValueCaptor.getValue()).contains("jwtToken=");
             assertThat(headerValueCaptor.getValue()).contains("Max-Age=0");
         }
+
+        @Test
+        void deleteHostOnlyCookieFromResponse_domainConfigured_addsCookieHeaderWithoutDomain() {
+            // Arrange
+            lenient().when(cookieConfig.domain()).thenReturn("bombadle.pl");
+
+            // Act
+            cookieService.deleteHostOnlyCookieFromResponse(response, "TRIGGER_MERGE");
+
+            // Assert
+            verify(response).addHeader(headerNameCaptor.capture(), headerValueCaptor.capture());
+
+            assertThat(headerNameCaptor.getValue()).isEqualTo(HttpHeaders.SET_COOKIE);
+            assertThat(headerValueCaptor.getValue()).contains("TRIGGER_MERGE=");
+            assertThat(headerValueCaptor.getValue()).contains("Max-Age=0");
+            assertThat(headerValueCaptor.getValue()).contains("Path=/");
+            assertThat(headerValueCaptor.getValue()).doesNotContain("Domain=");
+        }
     }
 
     @Nested

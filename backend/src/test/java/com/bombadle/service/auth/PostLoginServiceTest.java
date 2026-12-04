@@ -86,7 +86,7 @@ class PostLoginServiceTest {
         verify(csrfCookieService).ensureCsrfCookie(request, response);
 
         verify(cookieService).deleteCookieFromResponse(response, "ANON_SESSION_ID");
-        verify(cookieService).deleteCookieFromResponse(response, "TRIGGER_MERGE");
+        verify(cookieService).deleteHostOnlyCookieFromResponse(response, "TRIGGER_MERGE");
     }
 
     @Test
@@ -112,7 +112,7 @@ class PostLoginServiceTest {
         verify(csrfCookieService).ensureCsrfCookie(request, response);
 
         verify(cookieService, never()).deleteCookieFromResponse(response, "ANON_SESSION_ID");
-        verify(cookieService, never()).deleteCookieFromResponse(response, "TRIGGER_MERGE");
+        verify(cookieService, never()).deleteHostOnlyCookieFromResponse(response, "TRIGGER_MERGE");
     }
 
     @Test
@@ -135,7 +135,7 @@ class PostLoginServiceTest {
         // Assert
         verify(anonymousMergeService).handleAnonymousSessionMerge(player, anonSessionId, false);
         verify(cookieService).deleteCookieFromResponse(response, "ANON_SESSION_ID");
-        verify(cookieService, never()).deleteCookieFromResponse(response, "TRIGGER_MERGE");
+        verify(cookieService, never()).deleteHostOnlyCookieFromResponse(response, "TRIGGER_MERGE");
     }
 
     @Test
