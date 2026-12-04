@@ -8,6 +8,11 @@ function armMerge() {
     document.cookie = `TRIGGER_MERGE=true; path=/; max-age=${MERGE_COOKIE_MAX_AGE_SECONDS}; SameSite=Lax; Secure`;
 }
 
+// Drops a cookie armed by an earlier "Yes" whose login attempt failed, so a later "No" is respected.
+function disarmMerge() {
+    document.cookie = 'TRIGGER_MERGE=; path=/; max-age=0; SameSite=Lax; Secure';
+}
+
 /**
  * Smart hook for the anonymous-session merge prompt. Intercepts a login/register/OAuth attempt:
  * if the visitor has won at least one mode while anonymous (and has not declined this session),
@@ -27,6 +32,7 @@ export default function useAnonymousMergePrompt() {
 
     const requestAuth = useCallback((proceed) => {
         if (!hasAnyAnonymousWonFlag() || declinedRef.current) {
+            disarmMerge();
             proceed(false);
             return;
         }
@@ -50,6 +56,7 @@ export default function useAnonymousMergePrompt() {
         // Don't ask again until the page is reloaded; "Yes" deliberately does not set this,
         // so a failed login attempt re-prompts on the next try.
         declinedRef.current = true;
+        disarmMerge();
         runPending(false);
     }, [runPending]);
 
