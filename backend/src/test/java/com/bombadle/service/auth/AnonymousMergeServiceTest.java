@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -108,6 +109,8 @@ public class AnonymousMergeServiceTest {
                     .build();
 
             when(anonymousSessionService.findById(dummyUUID)).thenReturn(Optional.of(session));
+            when(guessListService.findByPlayerAndGameModeOrElseCreateNew(player, GameMode.CLASSIC))
+                    .thenReturn(GuessList.builder().player(player).gameMode(GameMode.CLASSIC).build());
 
             // ACT
             anonymousMergeService.handleAnonymousSessionMerge(player, dummyUUID, true);
@@ -117,7 +120,7 @@ public class AnonymousMergeServiceTest {
             verify(guessListService).save(guessListCaptor.capture());
 
             GuessList savedGuessList = guessListCaptor.getValue();
-            assertThat(savedGuessList.getGuesses()).hasSize(2);
+            assertThat(savedGuessList.getGuesses()).containsExactly(attempt1, attempt2);
             assertThat(savedGuessList.getGameMode()).isEqualTo(GameMode.CLASSIC);
 
             verify(scoreRegistrationService).registerPlayerWinWithTimestamp(
@@ -127,6 +130,86 @@ public class AnonymousMergeServiceTest {
                     session.getScoreTimestamps().get(GameMode.CLASSIC)
             );
             verify(cacheService).evictCacheEntry("guess-list", player.getId() + "-" + GameMode.CLASSIC);
+            verify(anonymousSessionService).delete(session);
+        }
+
+        @Test
+        void handleAnonymousSessionMerge_playerHasGuessListInProgress_appendsAnonymousGuessesAndCountsAllTries() {
+            // ARRANGE
+            UUID dummyUUID = UUID.randomUUID();
+            Player player = mock(Player.class);
+            when(player.hasGuessedToday(GameMode.CLASSIC)).thenReturn(false);
+
+            ClassicGuessAttempt playerAttempt = mock(ClassicGuessAttempt.class);
+            ClassicGuessAttempt anonAttempt1 = mock(ClassicGuessAttempt.class);
+            ClassicGuessAttempt anonAttempt2 = mock(ClassicGuessAttempt.class);
+            when(anonAttempt2.isCorrect()).thenReturn(true);
+
+            GuessList playerGuessList = GuessList.builder()
+                    .player(player)
+                    .gameMode(GameMode.CLASSIC)
+                    .guesses(List.of(playerAttempt))
+                    .build();
+
+            AnonymousGuessList anonGuessList = AnonymousGuessList.builder()
+                    .gameMode(GameMode.CLASSIC)
+                    .guesses(List.of(anonAttempt1, anonAttempt2))
+                    .build();
+
+            Instant scoreTimestamp = Instant.now();
+            AnonymousSession session = AnonymousSession.builder()
+                    .guessLists(List.of(anonGuessList))
+                    .completedModesToday(Set.of(GameMode.CLASSIC))
+                    .scoreTimestamps(Map.of(GameMode.CLASSIC, scoreTimestamp))
+                    .build();
+
+            when(anonymousSessionService.findById(dummyUUID)).thenReturn(Optional.of(session));
+            when(guessListService.findByPlayerAndGameModeOrElseCreateNew(player, GameMode.CLASSIC))
+                    .thenReturn(playerGuessList);
+
+            // ACT
+            anonymousMergeService.handleAnonymousSessionMerge(player, dummyUUID, true);
+
+            // ASSERT
+            verify(guessListService).save(playerGuessList);
+            assertThat(playerGuessList.getGuesses()).containsExactly(playerAttempt, anonAttempt1, anonAttempt2);
+
+            verify(scoreRegistrationService).registerPlayerWinWithTimestamp(
+                    player.getId(),
+                    3,
+                    GameMode.CLASSIC,
+                    scoreTimestamp
+            );
+            verify(cacheService).evictCacheEntry("today-solvers", GameMode.CLASSIC.name());
+            verify(anonymousSessionService).delete(session);
+        }
+
+        @Test
+        void handleAnonymousSessionMerge_playerAlreadyGuessedMode_skipsModeAndDeletesSession() {
+            // ARRANGE
+            UUID dummyUUID = UUID.randomUUID();
+            Player player = mock(Player.class);
+            when(player.hasGuessedToday(GameMode.CLASSIC)).thenReturn(true);
+
+            AnonymousGuessList anonGuessList = AnonymousGuessList.builder()
+                    .gameMode(GameMode.CLASSIC)
+                    .guesses(List.of(mock(ClassicGuessAttempt.class)))
+                    .build();
+
+            AnonymousSession session = AnonymousSession.builder()
+                    .guessLists(List.of(anonGuessList))
+                    .completedModesToday(Set.of(GameMode.CLASSIC))
+                    .scoreTimestamps(Map.of(GameMode.CLASSIC, Instant.now()))
+                    .build();
+
+            when(anonymousSessionService.findById(dummyUUID)).thenReturn(Optional.of(session));
+
+            // ACT
+            anonymousMergeService.handleAnonymousSessionMerge(player, dummyUUID, true);
+
+            // ASSERT
+            verifyNoInteractions(guessListService, scoreRegistrationService);
+            verify(cacheService).evictCacheEntry("today-solvers", GameMode.CLASSIC.name());
             verify(anonymousSessionService).delete(session);
         }
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../../../../api/api.js';
-import { syncAnonymousWonModes } from '../../../../api/anonymousProgress.js';
+import { markAnonymousModeWon, syncAnonymousWonModes } from '../../../../api/anonymousProgress.js';
 import { useAuth } from '../../../../auth/UseAuth.jsx';
 import confetti from 'canvas-confetti';
 import {
@@ -306,6 +306,7 @@ function useClassicModeGame() {
                 latestWinTimeLabelRef.current = formatTimeLabel(winTimestamp);
 
                 if (!user) {
+                    markAnonymousModeWon('CLASSIC');
                     setIsAnonymousAndWon(true);
                 }
                 setIsAnimatingSuccess(true);

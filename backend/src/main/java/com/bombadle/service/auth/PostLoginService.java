@@ -60,7 +60,7 @@ public class PostLoginService {
             cookieService.deleteCookieFromResponse(response, "ANON_SESSION_ID");
         }
         if (triggerMerge) {
-            cookieService.deleteCookieFromResponse(response, "TRIGGER_MERGE");
+            cookieService.deleteHostOnlyCookieFromResponse(response, "TRIGGER_MERGE");
         }
 
     }
