@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../../../../api/api.js';
-import { syncAnonymousWonModes } from '../../../../api/anonymousProgress.js';
+import { markAnonymousModeWon, syncAnonymousWonModes } from '../../../../api/anonymousProgress.js';
 import { useAuth } from '../../../../auth/UseAuth.jsx';
 import confetti from 'canvas-confetti';
 import {
@@ -250,6 +250,9 @@ function useQuotesModeGame() {
             setStageOneGuesses(prev => [...prev, selectedText]);
 
             if (isCorrect) {
+                if (!user) {
+                    markAnonymousModeWon('QUOTES_STAGE_1');
+                }
                 setIsStageOneWon(true);
 
                 setTimeout(() => {
@@ -263,7 +266,7 @@ function useQuotesModeGame() {
         } catch (error) {
             console.error('Błąd w Etapie 1:', error);
         }
-    }, [isStageOneWon]);
+    }, [isStageOneWon, user]);
 
     const handleGuessStageTwo = useCallback(async (cardId) => {
         if (!isStageOneWon || isStageTwoWon || isAnimatingSuccess) return;
@@ -291,6 +294,7 @@ function useQuotesModeGame() {
                 latestWinTimeLabelRef.current = formatTimeLabel(winTimestamp);
 
                 if (!user) {
+                    markAnonymousModeWon('QUOTES_STAGE_2');
                     setIsAnonymousAndWon(true);
                 }
                 setIsAnimatingSuccess(true);

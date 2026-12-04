@@ -8,9 +8,10 @@ export function anonymousWonFlagKey(mode) {
 }
 
 /**
- * Reads the anonymous session and persists, per game mode, the fact that it was won while
- * anonymous. Source of truth is AnonymousSessionDto.completedModesToday — the only reliable
- * signal, since GuessAttempt.isCorrect() is not serialized.
+ * Reads the anonymous session and replaces the per-mode "won as anonymous" flags with its
+ * completedModesToday, so flags left over from a previous day are dropped. Source of truth is
+ * AnonymousSessionDto.completedModesToday — the only reliable signal, since
+ * GuessAttempt.isCorrect() is not serialized.
  *
  * Side effect: hitting /api/players/anonymous/me also ensures the ANON_SESSION_ID cookie
  * exists, which the backend later needs to perform the merge.
@@ -23,11 +24,15 @@ export async function syncAnonymousWonModes() {
     if (!res.ok || !res.data) return null;
 
     const completedModes = res.data.completedModesToday ?? [];
-    completedModes.forEach((mode) => {
-        localStorage.setItem(anonymousWonFlagKey(mode), '1');
-    });
+    removeKeysWithPrefixes([WON_FLAG_PREFIX]);
+    completedModes.forEach((mode) => markAnonymousModeWon(mode));
 
     return res.data;
+}
+
+/** Persists the "won as anonymous" flag right after a live win, without waiting for the next sync. */
+export function markAnonymousModeWon(mode) {
+    localStorage.setItem(anonymousWonFlagKey(mode), '1');
 }
 
 /** Whether at least one "won as anonymous" flag is currently stored. */
@@ -45,10 +50,14 @@ export function hasAnyAnonymousWonFlag() {
  * backend merge (if any) has already run.
  */
 export function clearAnonymousProgress() {
+    removeKeysWithPrefixes([WON_FLAG_PREFIX, WIN_TIME_PREFIX]);
+}
+
+function removeKeysWithPrefixes(prefixes) {
     const keysToRemove = [];
     for (let i = 0; i < localStorage.length; i += 1) {
         const key = localStorage.key(i);
-        if (key?.startsWith(WON_FLAG_PREFIX) || key?.startsWith(WIN_TIME_PREFIX)) {
+        if (prefixes.some((prefix) => key?.startsWith(prefix))) {
             keysToRemove.push(key);
         }
     }
