@@ -49,4 +49,11 @@ public class GuessList {
         updated.add(attempt);
         this.guesses = updated;
     }
+
+    public void addGuesses(List<GuessAttempt> attempts) {
+        // Same reason as addGuess: replace, don't addAll() in-place, to force dirty detection.
+        List<GuessAttempt> updated = this.guesses == null ? new ArrayList<>() : new ArrayList<>(this.guesses);
+        updated.addAll(attempts);
+        this.guesses = updated;
+    }
 }

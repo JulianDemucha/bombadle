@@ -38,7 +38,7 @@ public class AnonymousMergeService {
         AnonymousSession session = sessionOpt.get();
 
         if (session.getGuessLists() == null || session.getGuessLists().isEmpty()) {
-            anonymousSessionService.delete(session);
+            deleteSession(session);
             return;
         }
 
@@ -56,24 +56,30 @@ public class AnonymousMergeService {
 
             boolean isCorrect = attempts.getLast().isCorrect();
 
-            GuessList newGuessList = GuessList.builder()
-                    .guesses(attempts)
-                    .gameMode(gameMode)
-                    .player(player)
-                    .build();
-            guessListService.save(newGuessList);
+            // Guesses made earlier today while logged in are kept, so the tries count covers every attempt.
+            GuessList guessList = guessListService.findByPlayerAndGameModeOrElseCreateNew(player, gameMode);
+            guessList.addGuesses(attempts);
+            guessListService.save(guessList);
             cacheService.evictCacheEntry("guess-list", player.getId() + "-" + gameMode);
 
             if (isCorrect) {
                 scoreRegistrationService.registerPlayerWinWithTimestamp(
                         player.getId(),
-                        attempts.size(),
+                        guessList.getGuesses().size(),
                         gameMode,
                         session.getScoreTimestamps().get(gameMode)
                 );
             }
         });
 
+        deleteSession(session);
+    }
+
+    private void deleteSession(AnonymousSession session) {
+        if (session.getCompletedModesToday() != null) {
+            session.getCompletedModesToday()
+                    .forEach(gameMode -> cacheService.evictCacheEntry("today-solvers", gameMode.name()));
+        }
         anonymousSessionService.delete(session);
     }
 
